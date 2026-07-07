@@ -52,6 +52,10 @@
 
 namespace WiimoteEmu
 {
+
+static bool s_toggle_normal_speed_was_pressed[4] = {};
+
+
 using namespace WiimoteCommon;
 
 static const u16 button_bitmasks[] = {
@@ -266,6 +270,13 @@ Wiimote::Wiimote(const unsigned int index) : m_index(index), m_bt_device_index(i
   // this setting modifier is not toggled
   m_hotkeys->AddInput(_trans("Sideways Hold"), false);
   m_hotkeys->AddInput(_trans("Upright Hold"), false);
+
+  m_hotkeys->AddInput(_trans("Toggle Normal Speed"), false);
+  m_hotkeys->AddSetting(
+      &m_toggle_speed_setting,
+      {_trans("Toggle Speed Value"), _trans("%"),
+       _trans("Speed used by Toggle Normal Speed. 0% means unlimited.")},
+      200.0, 0.0, 400.0);
 
   // Extension
   groups.emplace_back(m_attachments = new ControllerEmu::Attachments(_trans("Extension")));
@@ -484,6 +495,19 @@ void Wiimote::BuildDesiredWiimoteState(DesiredWiimoteState* target_state,
   // Hotkey / settings modifier
   // Data is later accessed in IsSideways and IsUpright
   m_hotkeys->UpdateState();
+
+  const bool toggle_normal_speed_pressed = m_hotkeys->GetSettingsModifier()[4];
+  if (toggle_normal_speed_pressed && !s_toggle_normal_speed_was_pressed[m_index])
+  {
+    const float current_speed = Config::Get(Config::MAIN_EMULATION_SPEED);
+    const float toggle_speed = static_cast<float>(m_toggle_speed_setting.GetValue() / 100.0);
+
+    if (current_speed >= 0.95f && current_speed <= 1.05f)
+      Config::SetCurrent(Config::MAIN_EMULATION_SPEED, toggle_speed);
+    else
+      Config::SetCurrent(Config::MAIN_EMULATION_SPEED, 1.0f);
+  }
+  s_toggle_normal_speed_was_pressed[m_index] = toggle_normal_speed_pressed;
 
   // Update our motion simulations.
   StepDynamics();

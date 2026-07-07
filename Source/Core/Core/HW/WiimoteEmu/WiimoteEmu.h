@@ -308,6 +308,7 @@ private:
   ControllerEmu::SubscribableSettingValue<bool> m_motion_plus_setting;
   ControllerEmu::SettingValue<double> m_fov_x_setting;
   ControllerEmu::SettingValue<double> m_fov_y_setting;
+  ControllerEmu::SettingValue<double> m_toggle_speed_setting;
 
   SpeakerLogic m_speaker_logic;
   MotionPlus m_motion_plus;
