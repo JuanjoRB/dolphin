@@ -190,8 +190,7 @@ GCPadStatus GCPad::GetInput() const
     }
     else
     {
-      if (current_speed > 0.0f)
-        s_saved_emulation_speed[m_index] = current_speed;
+      s_saved_emulation_speed[m_index] = current_speed;
 
       Config::SetCurrent(Config::MAIN_EMULATION_SPEED, 1.0f);
     }
