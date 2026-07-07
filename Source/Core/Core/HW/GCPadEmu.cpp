@@ -8,6 +8,7 @@
 #include "Common/Common.h"
 #include "Common/CommonTypes.h"
 
+#include "Core/Config/MainSettings.h"
 #include "Core/HW/GCPad.h"
 
 #include "InputCommon/ControllerEmu/ControlGroup/AnalogStick.h"
@@ -35,6 +36,11 @@ static const u16 trigger_bitmasks[] = {
 static const u16 dpad_bitmasks[] = {PAD_BUTTON_UP, PAD_BUTTON_DOWN, PAD_BUTTON_LEFT,
                                     PAD_BUTTON_RIGHT};
 static const u8 triforce_bitmask[] = {SWITCH_TEST, SWITCH_SERVICE, SWITCH_COIN};
+
+static const u8 toggle_normal_speed_bitmask[] = {1};
+
+static bool s_toggle_normal_speed_was_pressed[4] = {};
+static float s_saved_emulation_speed[4] = {2.0f, 2.0f, 2.0f, 2.0f};
 
 GCPad::GCPad(const unsigned int index) : m_index(index)
 {
@@ -79,6 +85,10 @@ GCPad::GCPad(const unsigned int index) : m_index(index)
   // Microphone
   groups.emplace_back(m_mic = new ControllerEmu::Buttons(MIC_GROUP));
   m_mic->AddInput(Translatability::Translate, _trans("Button"));
+
+  // hotkeys
+  groups.emplace_back(m_hotkeys = new ControllerEmu::Buttons(HOTKEYS_GROUP));
+  m_hotkeys->AddInput(Translatability::Translate, TOGGLE_NORMAL_SPEED_BUTTON);
 
   // rumble
   groups.emplace_back(m_rumble = new ControllerEmu::ControlGroup(RUMBLE_GROUP));
@@ -129,6 +139,8 @@ ControllerEmu::ControlGroup* GCPad::GetGroup(PadGroup group)
     return m_options;
   case PadGroup::Triforce:
     return m_triforce;
+  case PadGroup::Hotkeys:
+    return m_hotkeys;
   default:
     return nullptr;
   }
@@ -162,6 +174,29 @@ GCPadStatus GCPad::GetInput() const
 
   // triforce
   m_triforce->GetState(&pad.switches, triforce_bitmask, m_input_override_function);
+
+  // hotkeys
+  u8 hotkey_state = 0;
+  m_hotkeys->GetState(&hotkey_state, toggle_normal_speed_bitmask, m_input_override_function);
+
+  const bool toggle_normal_speed_pressed = (hotkey_state & 1) != 0;
+  if (toggle_normal_speed_pressed && !s_toggle_normal_speed_was_pressed[m_index])
+  {
+    const float current_speed = Config::Get(Config::MAIN_EMULATION_SPEED);
+
+    if (current_speed >= 0.95f && current_speed <= 1.05f)
+    {
+      Config::SetCurrent(Config::MAIN_EMULATION_SPEED, s_saved_emulation_speed[m_index]);
+    }
+    else
+    {
+      if (current_speed > 0.0f)
+        s_saved_emulation_speed[m_index] = current_speed;
+
+      Config::SetCurrent(Config::MAIN_EMULATION_SPEED, 1.0f);
+    }
+  }
+  s_toggle_normal_speed_was_pressed[m_index] = toggle_normal_speed_pressed;
 
   // sticks
   const auto main_stick_state = m_main_stick->GetState(m_input_override_function);
